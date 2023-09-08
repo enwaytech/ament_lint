@@ -271,6 +271,9 @@ def main(argv=sys.argv[1:]):
         with open(args.xunit_file, 'w') as f:
             f.write(xml)
 
+    if output:
+        sys.exit(1)
+
 
 def find_executable(file_names):
     paths = os.getenv('PATH').split(os.path.pathsep)
