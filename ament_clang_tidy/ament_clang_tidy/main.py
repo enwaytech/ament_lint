@@ -172,6 +172,15 @@ def main(argv=sys.argv[1:]):
         def is_unittest_source(package, file_path):
             return ('%s/test/' % package) in file_path
 
+        def normalize_file_path(file_path, base_dir):
+            if not os.path.isabs(file_path):
+                file_path = os.path.join(base_dir, file_path)
+            return os.path.normpath(os.path.abspath(file_path))
+
+        def is_generated_source(file_path, package_build_dir):
+            normalized_build_dir = os.path.normpath(os.path.abspath(package_build_dir))
+            return file_path.startswith(normalized_build_dir + os.sep)
+
         def start_subprocess(full_cmd):
             output = ''
             try:
@@ -192,17 +201,23 @@ def main(argv=sys.argv[1:]):
         async_outputs = []
         db = json.load(open(compilation_db_path))
         for item in db:
+            file_path = normalize_file_path(item['file'], item.get('directory', package_dir))
+
             # exclude gtest sources from being checked by clang-tidy
-            if is_gtest_source(os.path.basename(item['file'])):
+            if is_gtest_source(os.path.basename(file_path)):
                 continue
 
             # exclude unit test sources from being checked by clang-tidy
             # because gtest macros are problematic
-            if is_unittest_source(package_name, item['file']):
+            if is_unittest_source(package_name, file_path):
                 continue
 
-            files.append(item['file'])
-            full_cmd = cmd + [item['file']]
+            # exclude generated files from package build directories
+            if is_generated_source(file_path, package_dir):
+                continue
+
+            files.append(file_path)
+            full_cmd = cmd + [file_path]
             async_outputs.append(pool.apply_async(start_subprocess, (full_cmd,)))
 
         output = ''
